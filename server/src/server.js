@@ -2,6 +2,7 @@
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
+import { z } from 'zod';
 
 dotenv.config();
 
@@ -23,8 +24,16 @@ app.use(cors({
 
 app.use(express.json());
 
+const paymentSchema = z.object({
+    customer_name: z.string().trim().min(2).max(100),
+    customer_email: z.string().trim().email(),
+    description: z.string().trim().min(3).max(255),
+    amount: z.coerce.number().positive(),
+    method: z.enum(['PIX', 'CARD'])
+});
+
 app.get('/api/health', (req, res) => {
-    res.status(200).json({
+    return res.status(200).json({
         status: 'ok',
         message: 'PayFlow API is running'
     });
@@ -46,6 +55,36 @@ app.get('/api/payments', async (req, res) => {
 
     return res.status(200).json({
         payments: data
+    });
+});
+
+app.post('/api/payments', async (req, res) => {
+    const validation = paymentSchema.safeParse(req.body);
+
+    if (!validation.success) {
+        return res.status(400).json({
+            error: 'Invalid payment data',
+            details: validation.error.flatten().fieldErrors
+        });
+    }
+
+    const { data, error } = await supabase
+        .from('payments')
+        .insert([validation.data])
+        .select()
+        .single();
+
+    if (error) {
+        console.error('Supabase insert error:', error.message);
+
+        return res.status(500).json({
+            error: 'Could not create payment'
+        });
+    }
+
+    return res.status(201).json({
+        message: 'Payment created successfully',
+        payment: data
     });
 });
 
