@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
@@ -23,12 +23,17 @@ function App() {
   const [description, setDescription] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
+  const [cpf, setCpf] = useState("");
+  const [pixResult, setPixResult] = useState(null);
+  const [checkoutUrl, setCheckoutUrl] = useState("");
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState("");
+  const [deletingId, setDeletingId] = useState(null);
+  const [clearingPayments, setClearingPayments] = useState(false);
 
   async function loadPayments() {
     try {
@@ -54,14 +59,82 @@ function App() {
     Promise.resolve().then(() => loadPayments());
   }, []);
 
+  async function handleDeletePayment(payment) {
+    const confirmed = window.confirm(
+      `Excluir a transação de ${payment.customer_name}?\n\nIsso remove apenas o registro do histórico do PayFlow. A cobrança no Asaas Sandbox não será cancelada.`
+    );
+
+    if (!confirmed) return;
+
+    setDeletingId(payment.id);
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/api/payments/${payment.id}`, {
+        method: "DELETE",
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Não foi possível excluir a transação.");
+      }
+
+      setMessage("Transação removida do histórico do PayFlow.");
+      setMessageType("success");
+      await loadPayments();
+    } catch (error) {
+      setMessage(error.message || "Não foi possível excluir a transação.");
+      setMessageType("error");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  async function handleClearPayments() {
+    if (payments.length === 0 || clearingPayments) return;
+
+    const confirmed = window.confirm(
+      "Deseja excluir todo o histórico de transações?\n\nIsso remove os registros do Supabase, mas NÃO cancela as cobranças no Asaas Sandbox."
+    );
+
+    if (!confirmed) return;
+
+    setClearingPayments(true);
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/api/payments`, {
+        method: "DELETE",
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Não foi possível limpar o histórico.");
+      }
+
+      setMessage(
+        `Histórico limpo. ${data.deletedCount} registro(s) removido(s).`
+      );
+      setMessageType("success");
+      await loadPayments();
+    } catch (error) {
+      setMessage(error.message || "Não foi possível limpar o histórico.");
+      setMessageType("error");
+    } finally {
+      setClearingPayments(false);
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     setSubmitting(true);
     setMessage("");
+    setPixResult(null);
 
     const paymentData = {
       customer_name: customerName,
       customer_email: customerEmail,
+      cpf,
       description,
       amount: Number(amount),
       method: paymentMethod === "CREDIT_CARD" ? "CARD" : "PIX",
@@ -84,17 +157,26 @@ function App() {
         );
       }
 
-      setMessage("Cobrança registrada com sucesso no banco de dados!");
+      if (paymentMethod === "CREDIT_CARD") {
+        setMessage("Checkout de cartão criado! Abra a página segura do Asaas para concluir o pagamento.");
+        setCheckoutUrl(data.checkoutUrl || "");
+        setPixResult(null);
+      } else {
+        setMessage("Cobrança PIX criada com sucesso no Asaas Sandbox!");
+        setPixResult(data.pix || null);
+      }
       setMessageType("success");
 
       setAmount("");
       setDescription("");
       setCustomerName("");
       setCustomerEmail("");
+      setCpf("");
       setPaymentMethod("PIX");
 
       await loadPayments();
     } catch (error) {
+      setPixResult(null);
       setMessage(
         error.message || "Ocorreu um erro ao criar a cobrança."
       );
@@ -272,6 +354,24 @@ function App() {
                   </div>
                 </div>
 
+                <label htmlFor="cpf">CPF fictício</label>
+                <input
+                  className="text-input"
+                  id="cpf"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="Somente 11 números"
+                  maxLength={11}
+                  value={cpf}
+                  onChange={(event) => setCpf(event.target.value.replace(/\D/g, "").slice(0, 11))}
+                  pattern="[0-9]{11}"
+                  title="Informe 11 números de um CPF fictício."
+                  required
+                />
+                <p className="field-help">
+                  Utilize um CPF fictício para fins de teste. Não informe seu CPF real.
+                </p>
+
                 <label>Forma de pagamento</label>
                 <div className="payment-methods">
                   <button
@@ -289,7 +389,7 @@ function App() {
                     onClick={() => setPaymentMethod("CREDIT_CARD")}
                   >
                     <span className="method-symbol">▤</span>
-                    <span><strong>Cartão</strong><small>Crédito</small></span>
+                    <span><strong>Cartão</strong><small>Checkout seguro</small></span>
                     <span className="radio-mark" />
                   </button>
                 </div>
@@ -303,6 +403,51 @@ function App() {
                   <p className={`form-message ${messageType}`} role="status">
                     {message}
                   </p>
+                )}
+
+                {checkoutUrl && (
+                  <div className="checkout-result">
+                    <h3>Pagamento com cartão</h3>
+                    <p>Seu checkout seguro foi criado. Os dados do cartão serão informados diretamente no ambiente do Asaas.</p>
+                    <a
+                      className="checkout-link"
+                      href={checkoutUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Abrir checkout seguro <span>↗</span>
+                    </a>
+                    <small>O pagamento ficará pendente até a confirmação enviada pelo Asaas.</small>
+                  </div>
+                )}
+
+                {pixResult && (
+                  <div className="pix-result">
+                    <h3>QR Code Pix de teste</h3>
+                    {pixResult.encodedImage && (
+                      <img
+                        src={`data:image/png;base64,${pixResult.encodedImage}`}
+                        alt="QR Code Pix do ambiente Sandbox"
+                      />
+                    )}
+                    <p>Você também pode utilizar o código Pix abaixo:</p>
+                    <textarea
+                      readOnly
+                      value={pixResult.payload || ""}
+                      aria-label="Código Pix para copiar"
+                    />
+                    <button
+                      type="button"
+                      className="copy-pix-button"
+                      onClick={() => navigator.clipboard.writeText(pixResult.payload || "")}
+                      disabled={!pixResult.payload}
+                    >
+                      Copiar código Pix
+                    </button>
+                    {pixResult.expirationDate && (
+                      <small>Expira em: {new Date(pixResult.expirationDate).toLocaleString("pt-BR")}</small>
+                    )}
+                  </div>
                 )}
 
                 <p className="secure-note"><span>♢</span> Nenhuma transação real será realizada neste ambiente.</p>
@@ -332,7 +477,16 @@ function App() {
                     <p className="eyebrow">ACOMPANHAMENTO</p>
                     <h2>Atividade recente</h2>
                   </div>
-                  <span className="activity-icon">↗</span>
+                  {payments.length > 0 && (
+                    <button
+                      className="clear-history-button"
+                      type="button"
+                      onClick={handleClearPayments}
+                      disabled={clearingPayments}
+                    >
+                      {clearingPayments ? "Limpando..." : "Limpar histórico"}
+                    </button>
+                  )}
                 </div>
 
                 {loading ? (
@@ -359,9 +513,24 @@ function App() {
                           <span className={`payment-status ${payment.status}`}>
                             {payment.status === "pending" ? "Pendente" :
                               payment.status === "approved" ? "Aprovado" :
-                              payment.status === "failed" ? "Falhou" : "Cancelado"}
+                              payment.status === "failed" ? "Falhou" :
+                              payment.status === "expired" ? "Expirado" : "Cancelado"}
                           </span>
                         </div>
+
+                        <button
+                          className="delete-transaction-button"
+                          type="button"
+                          onClick={() => handleDeletePayment(payment)}
+                          disabled={
+                            deletingId === payment.id || clearingPayments
+                          }
+                          aria-label={`Excluir transação de ${payment.customer_name}`}
+                        >
+                          {deletingId === payment.id
+                            ? "Excluindo..."
+                            : "Excluir"}
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -381,6 +550,7 @@ function App() {
 }
 
 export default App;
+
 
 
 

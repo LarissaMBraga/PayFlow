@@ -1,4 +1,4 @@
-﻿#root { min-height: 100vh; }
+#root { min-height: 100vh; }
 
 .app-shell {
   min-height: 100vh;
@@ -485,4 +485,162 @@ form label { display: block; margin: 16px 0 8px; color: #555168; font-size: 11px
   .transaction-item {
     align-items: flex-start;
   }
+}
+
+/* CPF de demonstração */
+.field-help {
+  margin: 7px 0 0;
+  color: #a19daf;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.pix-result {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid #e8e2f7;
+  border-radius: 10px;
+  background: #faf8ff;
+  text-align: center;
+}
+
+.pix-result h3 {
+  margin: 0;
+  color: #302b49;
+  font-size: 13px;
+}
+
+.pix-result img {
+  width: 190px;
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid #eeedf3;
+  border-radius: 8px;
+  background: white;
+}
+
+.pix-result p {
+  margin: 0;
+  color: #89859a;
+  font-size: 10px;
+}
+
+.pix-result textarea {
+  width: 100%;
+  min-height: 75px;
+  padding: 9px;
+  resize: vertical;
+  border: 1px solid #e8e5ef;
+  border-radius: 7px;
+  color: #555168;
+  background: white;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.copy-pix-button {
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 7px;
+  color: white;
+  background: #795bd2;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.copy-pix-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.method-option:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* Transaction management */
+.clear-history-button {
+  padding: 8px 10px;
+  border: 1px solid #eadff0;
+  border-radius: 7px;
+  color: #8b526e;
+  background: #fff;
+  font: 600 10px 'Manrope', sans-serif;
+  cursor: pointer;
+}
+
+.clear-history-button:hover:not(:disabled) {
+  border-color: #d9b8c9;
+  background: #fff7fa;
+}
+
+.delete-transaction-button {
+  padding: 6px 8px;
+  border: 1px solid #f0dede;
+  border-radius: 6px;
+  color: #ad6262;
+  background: #fff;
+  font: 600 9px 'Manrope', sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.delete-transaction-button:hover:not(:disabled) {
+  border-color: #dcaeae;
+  background: #fff5f5;
+}
+
+.clear-history-button:disabled,
+.delete-transaction-button:disabled {
+  cursor: wait;
+  opacity: .55;
+}
+
+.status-dot.connected {
+  background: #55c69a;
+  box-shadow: 0 0 0 3px #55c69a20;
+}
+
+/* Hosted card checkout */
+.checkout-result {
+  display: grid;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid #e6def8;
+  border-radius: 9px;
+  background: #faf8ff;
+}
+.checkout-result h3 {
+  margin: 0;
+  color: #302b49;
+  font-size: 13px;
+}
+.checkout-result p,
+.checkout-result small {
+  margin: 0;
+  color: #777187;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.checkout-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  color: #fff;
+  background: #7658cf;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.checkout-link:hover {
+  background: #6245b9;
 }
