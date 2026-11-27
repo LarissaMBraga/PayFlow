@@ -1,4 +1,4 @@
-﻿import dotenv from 'dotenv';
+import dotenv from 'dotenv';
 import { createClient } from '@supabase/supabase-js';
 import { createApp } from './app.js';
 import { createAsaasService } from './asaas.js';
@@ -18,10 +18,15 @@ const supabase = createClient(
 
 const asaas = createAsaasService({
     apiKey: process.env.ASAAS_API_KEY,
-    baseUrl: process.env.ASAAS_BASE_URL
+    baseUrl: process.env.ASAAS_BASE_URL,
+    clientUrl: process.env.CLIENT_URL || 'http://localhost:5173'
 });
 
-const app = createApp({ supabase, asaas });
+const app = createApp({
+    supabase,
+    asaas,
+    webhookToken: process.env.ASAAS_WEBHOOK_TOKEN
+});
 
 app.listen(PORT, () => {
     console.log(`PayFlow API running at http://localhost:${PORT}`);

@@ -1,5 +1,6 @@
-﻿import express from 'express';
+import express from 'express';
 import cors from 'cors';
+import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
 const paymentSchema = z.object({
@@ -11,13 +12,36 @@ const paymentSchema = z.object({
     method: z.enum(['PIX', 'CARD'])
 });
 
-export function createApp({ supabase, asaas }) {
+function isValidWebhookToken(receivedToken, expectedToken) {
+    if (!receivedToken || !expectedToken) return false;
+
+    const received = Buffer.from(receivedToken);
+    const expected = Buffer.from(expectedToken);
+
+    return received.length === expected.length &&
+        timingSafeEqual(received, expected);
+}
+
+export function createApp({ supabase, asaas, webhookToken }) {
     if (!supabase) throw new Error('A Supabase client is required');
     if (!asaas) throw new Error('An Asaas service is required');
 
     const app = express();
 
-    app.use(cors({ origin: 'http://localhost:5173' }));
+    const allowedOrigins = new Set([
+        'http://localhost:5173',
+        'https://larissambraga.github.io'
+    ]);
+
+    app.use(cors({
+        origin(origin, callback) {
+            if (!origin || allowedOrigins.has(origin)) {
+                return callback(null, true);
+            }
+
+            return callback(null, false);
+        }
+    }));
     app.use(express.json());
 
     app.get('/api/health', (req, res) => {
@@ -82,6 +106,64 @@ export function createApp({ supabase, asaas }) {
         });
     });
 
+    app.post('/api/webhooks/asaas', async (req, res) => {
+        if (!webhookToken) {
+            return res.status(503).json({
+                error: 'Asaas webhook is not configured'
+            });
+        }
+
+        const receivedToken = req.get('asaas-access-token');
+
+        if (!isValidWebhookToken(receivedToken, webhookToken)) {
+            return res.status(401).json({ error: 'Invalid webhook token' });
+        }
+
+        const { event, checkout } = req.body || {};
+
+        const statusByEvent = {
+            CHECKOUT_PAID: 'approved',
+            CHECKOUT_CANCELED: 'cancelled',
+            CHECKOUT_EXPIRED: 'failed'
+        };
+
+        const nextStatus = statusByEvent[event];
+
+        if (!nextStatus) {
+            return res.status(200).json({
+                received: true,
+                ignored: true
+            });
+        }
+
+        if (!checkout?.id) {
+            return res.status(400).json({
+                error: 'Checkout ID is required'
+            });
+        }
+
+        const { data, error } = await supabase
+            .from('payments')
+            .update({ status: nextStatus })
+            .eq('gateway_payment_id', checkout.id)
+            .eq('method', 'CARD')
+            .eq('status', 'pending')
+            .select()
+            .maybeSingle();
+
+        if (error) {
+            console.error('Asaas webhook database error:', error.message);
+            return res.status(500).json({
+                error: 'Could not update payment status'
+            });
+        }
+
+        return res.status(200).json({
+            received: true,
+            updated: Boolean(data)
+        });
+    });
+
     app.post('/api/payments', async (req, res) => {
         const validation = paymentSchema.safeParse(req.body);
 
@@ -101,22 +183,26 @@ export function createApp({ supabase, asaas }) {
             method
         } = validation.data;
 
-        if (method !== 'PIX') {
-            return res.status(400).json({
-                error: 'Cartão de crédito ainda não está disponível. Utilize PIX.'
-            });
-        }
-
         let gatewayResult;
 
         try {
-            gatewayResult = await asaas.createPixCharge({
-                customerName: customer_name,
-                customerEmail: customer_email,
-                cpf,
-                description,
-                amount
-            });
+            if (method === 'PIX') {
+                gatewayResult = await asaas.createPixCharge({
+                    customerName: customer_name,
+                    customerEmail: customer_email,
+                    cpf,
+                    description,
+                    amount
+                });
+            } else {
+                gatewayResult = await asaas.createCardCheckout({
+                    customerName: customer_name,
+                    customerEmail: customer_email,
+                    cpf,
+                    description,
+                    amount
+                });
+            }
         } catch (error) {
             console.error('Asaas Sandbox error:', error.message);
 
@@ -130,7 +216,7 @@ export function createApp({ supabase, asaas }) {
             customer_email,
             description,
             amount,
-            method: 'PIX',
+            method,
             status: 'pending',
             gateway: 'asaas',
             gateway_payment_id: gatewayResult.gatewayPaymentId
@@ -152,6 +238,14 @@ export function createApp({ supabase, asaas }) {
 
             return res.status(500).json({
                 error: 'A cobrança foi criada no Sandbox, mas não foi possível salvar o registro.'
+            });
+        }
+
+        if (method === 'CARD') {
+            return res.status(201).json({
+                message: 'Sandbox card checkout created successfully',
+                payment: data,
+                checkoutUrl: gatewayResult.checkoutUrl
             });
         }
 

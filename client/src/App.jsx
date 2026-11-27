@@ -25,6 +25,7 @@ function App() {
   const [customerEmail, setCustomerEmail] = useState("");
   const [cpf, setCpf] = useState("");
   const [pixResult, setPixResult] = useState(null);
+  const [checkoutUrl, setCheckoutUrl] = useState("");
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
   const [payments, setPayments] = useState([]);
@@ -156,8 +157,14 @@ function App() {
         );
       }
 
-      setMessage("Cobrança PIX criada com sucesso no Asaas Sandbox!");
-      setPixResult(data.pix || null);
+      if (paymentMethod === "CREDIT_CARD") {
+        setMessage("Checkout de cartão criado! Abra a página segura do Asaas para concluir o pagamento.");
+        setCheckoutUrl(data.checkoutUrl || "");
+        setPixResult(null);
+      } else {
+        setMessage("Cobrança PIX criada com sucesso no Asaas Sandbox!");
+        setPixResult(data.pix || null);
+      }
       setMessageType("success");
 
       setAmount("");
@@ -380,10 +387,9 @@ function App() {
                     type="button"
                     className={paymentMethod === "CREDIT_CARD" ? "method-option selected" : "method-option"}
                     onClick={() => setPaymentMethod("CREDIT_CARD")}
-                    disabled
                   >
                     <span className="method-symbol">▤</span>
-                    <span><strong>Cartão</strong><small>Em breve</small></span>
+                    <span><strong>Cartão</strong><small>Checkout seguro</small></span>
                     <span className="radio-mark" />
                   </button>
                 </div>
@@ -397,6 +403,22 @@ function App() {
                   <p className={`form-message ${messageType}`} role="status">
                     {message}
                   </p>
+                )}
+
+                {checkoutUrl && (
+                  <div className="checkout-result">
+                    <h3>Pagamento com cartão</h3>
+                    <p>Seu checkout seguro foi criado. Os dados do cartão serão informados diretamente no ambiente do Asaas.</p>
+                    <a
+                      className="checkout-link"
+                      href={checkoutUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Abrir checkout seguro <span>↗</span>
+                    </a>
+                    <small>O pagamento ficará pendente até a confirmação enviada pelo Asaas.</small>
+                  </div>
                 )}
 
                 {pixResult && (
@@ -491,7 +513,8 @@ function App() {
                           <span className={`payment-status ${payment.status}`}>
                             {payment.status === "pending" ? "Pendente" :
                               payment.status === "approved" ? "Aprovado" :
-                              payment.status === "failed" ? "Falhou" : "Cancelado"}
+                              payment.status === "failed" ? "Falhou" :
+                              payment.status === "expired" ? "Expirado" : "Cancelado"}
                           </span>
                         </div>
 

@@ -17,7 +17,8 @@ function createSupabaseMock({
     selectResult = { data: [], error: null },
     insertResult = { data: samplePayment, error: null },
     deleteOneResult = { data: samplePayment, error: null },
-    deleteAllResult = { data: [samplePayment], error: null }
+    deleteAllResult = { data: [samplePayment], error: null },
+    updateResult = { data: { ...samplePayment, status: 'approved' }, error: null }
 } = {}) {
     return {
         from(table) {
@@ -37,6 +38,20 @@ function createSupabaseMock({
                             };
                         }
                     };
+                },
+                update() {
+                    const query = {
+                        eq() {
+                            return query;
+                        },
+                        select() {
+                            return {
+                                maybeSingle: async () => updateResult
+                            };
+                        }
+                    };
+
+                    return query;
                 },
                 delete() {
                     return {
@@ -61,8 +76,14 @@ function createSupabaseMock({
     };
 }
 
-async function startTestServer(supabase) {
-    const asaas = {
+async function startTestServer(
+    supabase,
+    {
+        asaas,
+        webhookToken = 'test-webhook-secret'
+    } = {}
+) {
+    const defaultAsaas = {
         createPixCharge: async () => ({
             gatewayPaymentId: 'pay_test_123',
             status: 'PENDING',
@@ -71,10 +92,19 @@ async function startTestServer(supabase) {
                 payload: 'test-payload',
                 expirationDate: '2026-12-01T23:59:59Z'
             }
+        }),
+        createCardCheckout: async () => ({
+            gatewayPaymentId: 'checkout_test_123',
+            checkoutUrl: 'https://asaas.com/checkoutSession/show?id=checkout_test_123'
         })
     };
 
-    const app = createApp({ supabase, asaas });
+    const app = createApp({
+        supabase,
+        asaas: asaas || defaultAsaas,
+        webhookToken
+    });
+
     const server = app.listen(0);
 
     await once(server, 'listening');
@@ -118,7 +148,7 @@ test('GET /api/payments returns payment list', async () => {
     }
 });
 
-test('POST /api/payments creates a valid payment', async () => {
+test('POST /api/payments creates a valid PIX payment', async () => {
     const api = await startTestServer(createSupabaseMock());
 
     try {
@@ -132,6 +162,30 @@ test('POST /api/payments creates a valid payment', async () => {
 
         assert.equal(response.status, 201);
         assert.equal(body.message, 'Sandbox PIX payment created successfully');
+        assert.equal(body.pix.payload, 'test-payload');
+    } finally {
+        await api.close();
+    }
+});
+
+test('POST /api/payments creates a card checkout', async () => {
+    const api = await startTestServer(createSupabaseMock());
+
+    try {
+        const response = await fetch(`${api.url}/api/payments`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...samplePayment, method: 'CARD' })
+        });
+
+        const body = await response.json();
+
+        assert.equal(response.status, 201);
+        assert.equal(body.message, 'Sandbox card checkout created successfully');
+        assert.equal(
+            body.checkoutUrl,
+            'https://asaas.com/checkoutSession/show?id=checkout_test_123'
+        );
     } finally {
         await api.close();
     }
@@ -299,6 +353,76 @@ test('DELETE /api/payments clears transaction history', async () => {
         assert.equal(response.status, 200);
         assert.equal(body.message, 'Payment history cleared successfully');
         assert.equal(body.deletedCount, 2);
+    } finally {
+        await api.close();
+    }
+});
+
+test('Asaas webhook rejects an invalid token', async () => {
+    const api = await startTestServer(createSupabaseMock());
+
+    try {
+        const response = await fetch(`${api.url}/api/webhooks/asaas`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'asaas-access-token': 'wrong-token'
+            },
+            body: JSON.stringify({
+                event: 'CHECKOUT_PAID',
+                checkout: { id: 'checkout_test_123' }
+            })
+        });
+
+        assert.equal(response.status, 401);
+    } finally {
+        await api.close();
+    }
+});
+
+test('Asaas CHECKOUT_PAID webhook accepts authenticated event', async () => {
+    const api = await startTestServer(createSupabaseMock());
+
+    try {
+        const response = await fetch(`${api.url}/api/webhooks/asaas`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'asaas-access-token': 'test-webhook-secret'
+            },
+            body: JSON.stringify({
+                event: 'CHECKOUT_PAID',
+                checkout: { id: 'checkout_test_123' }
+            })
+        });
+
+        const body = await response.json();
+
+        assert.equal(response.status, 200);
+        assert.equal(body.received, true);
+        assert.equal(body.updated, true);
+    } finally {
+        await api.close();
+    }
+});
+
+test('Asaas webhook ignores unrelated events', async () => {
+    const api = await startTestServer(createSupabaseMock());
+
+    try {
+        const response = await fetch(`${api.url}/api/webhooks/asaas`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'asaas-access-token': 'test-webhook-secret'
+            },
+            body: JSON.stringify({ event: 'PAYMENT_CREATED' })
+        });
+
+        const body = await response.json();
+
+        assert.equal(response.status, 200);
+        assert.equal(body.ignored, true);
     } finally {
         await api.close();
     }

@@ -1,6 +1,7 @@
-﻿export function createAsaasService({
+export function createAsaasService({
     apiKey,
     baseUrl,
+    clientUrl = 'http://localhost:5173',
     fetchImpl = fetch
 }) {
     if (!apiKey || !apiKey.startsWith('$aact_hmlg_')) {
@@ -10,6 +11,8 @@
     if (!baseUrl || !baseUrl.startsWith('https://api-sandbox.asaas.com/')) {
         throw new Error('Only the Asaas Sandbox API is allowed');
     }
+
+    const frontendUrl = clientUrl.replace(/\/+$/, '');
 
     async function request(path, options = {}) {
         const response = await fetchImpl(`${baseUrl}${path}`, {
@@ -77,5 +80,45 @@
         };
     }
 
-    return { createPixCharge };
+    async function createCardCheckout({
+        customerName,
+        customerEmail,
+        cpf,
+        description,
+        amount
+    }) {
+        const checkout = await request('/checkouts', {
+            method: 'POST',
+            body: JSON.stringify({
+                billingTypes: ['CREDIT_CARD'],
+                chargeTypes: ['DETACHED'],
+                minutesToExpire: 60,
+                callback: {
+                    successUrl: `${frontendUrl}/?payment=success`,
+                    cancelUrl: `${frontendUrl}/?payment=cancelled`,
+                    expiredUrl: `${frontendUrl}/?payment=expired`
+                },
+                items: [{
+                    name: description,
+                    quantity: 1,
+                    value: amount
+                }],
+                customerData: {
+                    name: customerName,
+                    email: customerEmail,
+                    cpfCnpj: cpf
+                }
+            })
+        });
+
+        return {
+            gatewayPaymentId: checkout.id,
+            checkoutUrl: `https://asaas.com/checkoutSession/show?id=${encodeURIComponent(checkout.id)}`
+        };
+    }
+
+    return {
+        createPixCharge,
+        createCardCheckout
+    };
 }
