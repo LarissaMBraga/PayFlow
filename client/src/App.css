@@ -378,3 +378,111 @@ form label { display: block; margin: 16px 0 8px; color: #555168; font-size: 11px
   .right-column { grid-template-columns: 1fr; }
   .footer { flex-direction: column; }
 }
+
+/* API feedback */
+.api-error {
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border: 1px solid #f3d4d4;
+  border-radius: 8px;
+  color: #a94442;
+  background: #fff6f6;
+  font-size: 11px;
+}
+
+.form-message.success {
+  color: #237b5d;
+  background: #effaf5;
+}
+
+.form-message.error {
+  color: #a94442;
+  background: #fff2f2;
+}
+
+.submit-button:disabled {
+  cursor: wait;
+  opacity: .7;
+  transform: none;
+}
+
+/* Recent transactions */
+.transaction-list {
+  display: grid;
+  margin-top: 17px;
+}
+
+.transaction-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 0;
+  border-top: 1px solid #f0eef4;
+}
+
+.transaction-main,
+.transaction-detail {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.transaction-main strong {
+  color: #48445d;
+  font-size: 11px;
+}
+
+.transaction-main span {
+  overflow: hidden;
+  color: #89859a;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transaction-main small {
+  color: #aaa6b6;
+  font-size: 9px;
+}
+
+.transaction-detail {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.transaction-detail strong {
+  color: #302b49;
+  font-size: 11px;
+}
+
+.payment-status {
+  width: fit-content;
+  justify-self: end;
+  padding: 4px 7px;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.payment-status.pending {
+  color: #a87320;
+  background: #fff6e8;
+}
+
+.payment-status.approved {
+  color: #25845f;
+  background: #eaf8f2;
+}
+
+.payment-status.failed,
+.payment-status.cancelled {
+  color: #a94442;
+  background: #fff0f0;
+}
+
+@media (max-width: 560px) {
+  .transaction-item {
+    align-items: flex-start;
+  }
+}

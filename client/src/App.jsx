@@ -1,5 +1,21 @@
-﻿import { useState } from "react";
+﻿import { useEffect, useState } from "react";
 import "./App.css";
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
+function formatCurrency(value) {
+  return Number(value || 0).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+}
+
+function formatDate(value) {
+  return new Date(value).toLocaleString("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+}
 
 function App() {
   const [paymentMethod, setPaymentMethod] = useState("PIX");
@@ -8,11 +24,98 @@ function App() {
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("success");
+  const [payments, setPayments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [apiError, setApiError] = useState("");
 
-  function handleSubmit(event) {
-    event.preventDefault();
-    setMessage("Interface pronta. A integração com o gateway será conectada na próxima etapa.");
+  async function loadPayments() {
+    try {
+      const response = await fetch(`${API_URL}/api/payments`);
+
+      if (!response.ok) {
+        throw new Error("Não foi possível carregar as cobranças.");
+      }
+
+      const data = await response.json();
+      setPayments(data.payments || []);
+      setApiError("");
+    } catch {
+      setApiError(
+        "Não foi possível conectar ao servidor. Verifique se o backend está iniciado."
+      );
+    } finally {
+      setLoading(false);
+    }
   }
+
+  useEffect(() => {
+    Promise.resolve().then(() => loadPayments());
+  }, []);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setMessage("");
+
+    const paymentData = {
+      customer_name: customerName,
+      customer_email: customerEmail,
+      description,
+      amount: Number(amount),
+      method: paymentMethod === "CREDIT_CARD" ? "CARD" : "PIX",
+    };
+
+    try {
+      const response = await fetch(`${API_URL}/api/payments`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(paymentData),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || "Não foi possível criar a cobrança."
+        );
+      }
+
+      setMessage("Cobrança registrada com sucesso no banco de dados!");
+      setMessageType("success");
+
+      setAmount("");
+      setDescription("");
+      setCustomerName("");
+      setCustomerEmail("");
+      setPaymentMethod("PIX");
+
+      await loadPayments();
+    } catch (error) {
+      setMessage(
+        error.message || "Ocorreu um erro ao criar a cobrança."
+      );
+      setMessageType("error");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const approvedPayments = payments.filter(
+    (payment) => payment.status === "approved"
+  );
+
+  const pendingPayments = payments.filter(
+    (payment) => payment.status === "pending"
+  );
+
+  const processedVolume = approvedPayments.reduce(
+    (total, payment) => total + Number(payment.amount),
+    0
+  );
 
   return (
     <main className="app-shell">
@@ -73,30 +176,34 @@ function App() {
             <div className="date-label">AMBIENTE DE TESTES</div>
           </section>
 
+          {apiError && (
+            <div className="api-error" role="alert">{apiError}</div>
+          )}
+
           <section className="metrics-grid" aria-label="Resumo da conta">
             <article className="metric-card">
               <div className="metric-top">
                 <span className="metric-label">Volume processado</span>
                 <span className="metric-icon purple">↗</span>
               </div>
-              <div className="metric-value">R$ 0,00</div>
-              <div className="metric-foot">Nenhum pagamento processado</div>
+              <div className="metric-value">{formatCurrency(processedVolume)}</div>
+              <div className="metric-foot">Total de pagamentos aprovados</div>
             </article>
             <article className="metric-card">
               <div className="metric-top">
                 <span className="metric-label">Pagamentos aprovados</span>
                 <span className="metric-icon green">✓</span>
               </div>
-              <div className="metric-value">0</div>
-              <div className="metric-foot">Aguardando primeira transação</div>
+              <div className="metric-value">{approvedPayments.length}</div>
+              <div className="metric-foot">Transações confirmadas</div>
             </article>
             <article className="metric-card">
               <div className="metric-top">
                 <span className="metric-label">Pagamentos pendentes</span>
                 <span className="metric-icon amber">◷</span>
               </div>
-              <div className="metric-value">0</div>
-              <div className="metric-foot">Nenhuma cobrança pendente</div>
+              <div className="metric-value">{pendingPayments.length}</div>
+              <div className="metric-foot">Aguardando processamento</div>
             </article>
           </section>
 
@@ -187,10 +294,17 @@ function App() {
                   </button>
                 </div>
 
-                <button className="submit-button" type="submit">
-                  Continuar <span>→</span>
+                <button className="submit-button" type="submit" disabled={submitting}>
+                  {submitting ? "Salvando..." : "Criar cobrança"}
+                  {!submitting && <span>→</span>}
                 </button>
-                {message && <p className="form-message" role="status">{message}</p>}
+
+                {message && (
+                  <p className={`form-message ${messageType}`} role="status">
+                    {message}
+                  </p>
+                )}
+
                 <p className="secure-note"><span>♢</span> Nenhuma transação real será realizada neste ambiente.</p>
               </form>
             </article>
@@ -207,7 +321,7 @@ function App() {
                 <p className="gateway-copy">Conecte sua aplicação a um provedor de pagamentos em ambiente seguro de testes.</p>
                 <div className="gateway-status">
                   <span className="status-dot muted" />
-                  <span>Integração em configuração</span>
+                  <span>Gateway ainda não conectado</span>
                 </div>
                 <div className="gateway-footer">CREDENCIAIS PROTEGIDAS NO BACKEND</div>
               </article>
@@ -220,11 +334,38 @@ function App() {
                   </div>
                   <span className="activity-icon">↗</span>
                 </div>
-                <div className="empty-state">
-                  <div className="empty-icon">⌁</div>
-                  <strong>Nenhuma transação ainda</strong>
-                  <p>Quando você criar uma cobrança, as movimentações aparecerão aqui.</p>
-                </div>
+
+                {loading ? (
+                  <div className="empty-state">
+                    <strong>Carregando cobranças...</strong>
+                  </div>
+                ) : payments.length === 0 ? (
+                  <div className="empty-state">
+                    <div className="empty-icon">⌁</div>
+                    <strong>Nenhuma transação ainda</strong>
+                    <p>Quando você criar uma cobrança, as movimentações aparecerão aqui.</p>
+                  </div>
+                ) : (
+                  <div className="transaction-list">
+                    {payments.slice(0, 8).map((payment) => (
+                      <div className="transaction-item" key={payment.id}>
+                        <div className="transaction-main">
+                          <strong>{payment.customer_name}</strong>
+                          <span>{payment.description}</span>
+                          <small>{formatDate(payment.created_at)}</small>
+                        </div>
+                        <div className="transaction-detail">
+                          <strong>{formatCurrency(payment.amount)}</strong>
+                          <span className={`payment-status ${payment.status}`}>
+                            {payment.status === "pending" ? "Pendente" :
+                              payment.status === "approved" ? "Aprovado" :
+                              payment.status === "failed" ? "Falhou" : "Cancelado"}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </article>
             </div>
           </section>
@@ -240,3 +381,7 @@ function App() {
 }
 
 export default App;
+
+
+
+
