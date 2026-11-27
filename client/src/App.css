@@ -845,3 +845,14 @@ form label {
     font-size: 14px;
   }
 }
+
+/* Ajuste de largura e proximidade entre sidebar e conteúdo */
+@media (min-width: 781px) {
+  .page-content {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 38px 32px 24px 24px;
+  }
+}
+
