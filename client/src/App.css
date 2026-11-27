@@ -644,3 +644,204 @@ form label { display: block; margin: 16px 0 8px; color: #555168; font-size: 11px
 .checkout-link:hover {
   background: #6245b9;
 }
+/* ==========================================
+   PAYFLOW - TYPOGRAPHY REFINEMENT
+   ========================================== */
+
+/* Navegação e textos gerais */
+.workspace-label,
+.eyebrow {
+  font-size: 11px;
+}
+
+.nav-item {
+  font-size: 14px;
+}
+
+.environment strong,
+.profile strong {
+  font-size: 12px;
+}
+
+.environment small,
+.profile small {
+  font-size: 11px;
+}
+
+.breadcrumb {
+  font-size: 13px;
+}
+
+.sandbox-pill {
+  font-size: 10px;
+}
+
+/* Cabeçalho */
+h1 {
+  font-size: clamp(25px, 2.4vw, 32px);
+}
+
+.subtitle {
+  font-size: 14px;
+}
+
+.date-label {
+  font-size: 10px;
+}
+
+/* Indicadores */
+.metric-label {
+  font-size: 13px;
+}
+
+.metric-value {
+  font-size: 27px;
+}
+
+.metric-foot {
+  font-size: 12px;
+}
+
+/* Painéis e formulários */
+.panel-heading h2,
+.gateway-top h2,
+.activity-heading h2 {
+  font-size: 18px;
+}
+
+.panel-description {
+  font-size: 13px;
+}
+
+form label {
+  font-size: 13px;
+}
+
+.amount-input > span {
+  font-size: 14px;
+}
+
+.text-input {
+  font-size: 13px;
+}
+
+.method-option strong {
+  font-size: 13px;
+}
+
+.method-option small {
+  font-size: 11px;
+}
+
+.submit-button {
+  font-size: 13px;
+}
+
+.form-message,
+.api-error {
+  font-size: 13px;
+}
+
+.secure-note {
+  font-size: 11px;
+}
+
+/* Integração */
+.gateway-copy {
+  font-size: 13px;
+}
+
+.gateway-status {
+  font-size: 12px;
+}
+
+.gateway-footer {
+  font-size: 9px;
+}
+
+/* Atividade recente */
+.transaction-main strong,
+.transaction-detail strong {
+  font-size: 13px;
+}
+
+.transaction-main span {
+  font-size: 12px;
+}
+
+.transaction-main small {
+  font-size: 11px;
+}
+
+.payment-status {
+  font-size: 10px;
+}
+
+.clear-history-button {
+  font-size: 12px;
+}
+
+.delete-transaction-button {
+  font-size: 11px;
+}
+
+/* Mensagens e pagamentos */
+.field-help {
+  font-size: 12px;
+}
+
+.pix-result h3,
+.checkout-result h3 {
+  font-size: 15px;
+}
+
+.pix-result p,
+.checkout-result p,
+.checkout-result small {
+  font-size: 12px;
+}
+
+.pix-result textarea {
+  font-size: 12px;
+}
+
+.copy-pix-button,
+.checkout-link {
+  font-size: 12px;
+}
+
+/* Estado vazio e rodapé */
+.empty-state strong {
+  font-size: 13px;
+}
+
+.empty-state p {
+  font-size: 12px;
+}
+
+.footer {
+  font-size: 11px;
+}
+
+/* Preservar boa leitura em telas pequenas */
+@media (max-width: 560px) {
+  .nav-item {
+    font-size: 0;
+  }
+
+  .metric-label {
+    font-size: 12px;
+  }
+
+  .metric-foot {
+    font-size: 11px;
+  }
+
+  .panel-heading h2 {
+    font-size: 17px;
+  }
+
+  .text-input {
+    font-size: 14px;
+  }
+}
