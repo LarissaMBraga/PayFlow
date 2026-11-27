@@ -856,3 +856,207 @@ form label {
   }
 }
 
+
+/* ==========================================
+   TIPOGRAFIA — SEGUNDO AUMENTO
+   Melhor leitura em desktop e mobile
+   ========================================== */
+
+/* Texto geral e navegação */
+body {
+  font-size: 15px;
+}
+
+.nav-item {
+  font-size: 14px;
+}
+
+.workspace-label {
+  font-size: 11px;
+}
+
+/* Cabeçalho */
+h1 {
+  font-size: clamp(30px, 2.7vw, 38px);
+}
+
+h1 span {
+  font-size: 25px;
+}
+
+.subtitle {
+  font-size: 16px;
+}
+
+.date-label {
+  font-size: 12px;
+}
+
+/* Indicadores financeiros */
+.metric-label {
+  font-size: 15px;
+}
+
+.metric-value {
+  font-size: 32px;
+}
+
+.metric-foot {
+  font-size: 13px;
+}
+
+/* Painéis */
+.panel-heading h2,
+.gateway-top h2,
+.activity-heading h2 {
+  font-size: 20px;
+}
+
+.panel-description {
+  font-size: 15px;
+}
+
+/* Formulários */
+form label {
+  font-size: 15px;
+}
+
+.amount-input > span {
+  font-size: 15px;
+}
+
+.amount-input input,
+.text-input {
+  font-size: 15px;
+}
+
+.method-option strong {
+  font-size: 15px;
+}
+
+.method-option small {
+  font-size: 13px;
+}
+
+.submit-button {
+  font-size: 15px;
+}
+
+.form-message,
+.api-error {
+  font-size: 14px;
+}
+
+.field-help {
+  font-size: 13px;
+}
+
+.secure-note {
+  font-size: 12px;
+}
+
+/* Gateway */
+.gateway-copy {
+  font-size: 14px;
+}
+
+.gateway-status {
+  font-size: 13px;
+}
+
+.gateway-footer {
+  font-size: 10px;
+}
+
+/* Transações */
+.transaction-main strong,
+.transaction-detail strong {
+  font-size: 15px;
+}
+
+.transaction-main span {
+  font-size: 14px;
+}
+
+.transaction-main small {
+  font-size: 12px;
+}
+
+.payment-status {
+  font-size: 12px;
+}
+
+.clear-history-button,
+.delete-transaction-button {
+  font-size: 13px;
+}
+
+/* Resultado de pagamentos */
+.pix-result h3,
+.checkout-result h3 {
+  font-size: 18px;
+}
+
+.pix-result p,
+.checkout-result p,
+.checkout-result small {
+  font-size: 14px;
+}
+
+.pix-result textarea {
+  font-size: 14px;
+}
+
+.copy-pix-button,
+.checkout-link {
+  font-size: 14px;
+}
+
+/* Estado vazio e rodapé */
+.empty-state strong {
+  font-size: 15px;
+}
+
+.empty-state p {
+  font-size: 14px;
+}
+
+.footer {
+  font-size: 12px;
+}
+
+/* Mobile */
+@media (max-width: 560px) {
+  .subtitle {
+    font-size: 14px;
+  }
+
+  .metric-label {
+    font-size: 13px;
+  }
+
+  .metric-value {
+    font-size: 27px;
+  }
+
+  .metric-foot {
+    font-size: 12px;
+  }
+
+  .panel-heading h2,
+  .gateway-top h2,
+  .activity-heading h2 {
+    font-size: 18px;
+  }
+
+  .text-input,
+  .amount-input input {
+    font-size: 15px;
+  }
+
+  .transaction-main strong,
+  .transaction-detail strong {
+    font-size: 14px;
+  }
+}
+
