@@ -6,6 +6,7 @@ import { createApp } from '../src/app.js';
 const samplePayment = {
     customer_name: 'Maria Silva',
     customer_email: 'maria@example.com',
+    cpf: '24971563792',
     description: 'Teste de cobrança',
     amount: 49.90,
     method: 'PIX'
@@ -40,7 +41,19 @@ function createSupabaseMock({
 }
 
 async function startTestServer(supabase) {
-    const app = createApp({ supabase });
+    const asaas = {
+        createPixCharge: async () => ({
+            gatewayPaymentId: 'pay_test_123',
+            status: 'PENDING',
+            pix: {
+                encodedImage: 'test-image',
+                payload: 'test-payload',
+                expirationDate: '2026-12-01T23:59:59Z'
+            }
+        })
+    };
+
+    const app = createApp({ supabase, asaas });
     const server = app.listen(0);
 
     await once(server, 'listening');
@@ -97,7 +110,7 @@ test('POST /api/payments creates a valid payment', async () => {
         const body = await response.json();
 
         assert.equal(response.status, 201);
-        assert.equal(body.message, 'Payment created successfully');
+        assert.equal(body.message, 'Sandbox PIX payment created successfully');
     } finally {
         await api.close();
     }
@@ -183,7 +196,30 @@ test('POST /api/payments returns 500 when database insert fails', async () => {
         const body = await response.json();
 
         assert.equal(response.status, 500);
-        assert.equal(body.error, 'Could not create payment');
+        assert.equal(body.error, 'A cobrança foi criada no Sandbox, mas não foi possível salvar o registro.');
+    } finally {
+        await api.close();
+    }
+});
+
+
+test('POST /api/payments rejects CPF with a format other than 11 digits', async () => {
+    const api = await startTestServer(createSupabaseMock());
+
+    try {
+        const response = await fetch(`${api.url}/api/payments`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                ...samplePayment,
+                cpf: '123456789'
+            })
+        });
+
+        const body = await response.json();
+
+        assert.equal(response.status, 400);
+        assert.ok(body.details.cpf);
     } finally {
         await api.close();
     }

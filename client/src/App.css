@@ -486,3 +486,78 @@ form label { display: block; margin: 16px 0 8px; color: #555168; font-size: 11px
     align-items: flex-start;
   }
 }
+
+/* CPF de demonstração */
+.field-help {
+  margin: 7px 0 0;
+  color: #a19daf;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.pix-result {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid #e8e2f7;
+  border-radius: 10px;
+  background: #faf8ff;
+  text-align: center;
+}
+
+.pix-result h3 {
+  margin: 0;
+  color: #302b49;
+  font-size: 13px;
+}
+
+.pix-result img {
+  width: 190px;
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid #eeedf3;
+  border-radius: 8px;
+  background: white;
+}
+
+.pix-result p {
+  margin: 0;
+  color: #89859a;
+  font-size: 10px;
+}
+
+.pix-result textarea {
+  width: 100%;
+  min-height: 75px;
+  padding: 9px;
+  resize: vertical;
+  border: 1px solid #e8e5ef;
+  border-radius: 7px;
+  color: #555168;
+  background: white;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.copy-pix-button {
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 7px;
+  color: white;
+  background: #795bd2;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.copy-pix-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.method-option:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}

@@ -5,13 +5,15 @@ import { z } from 'zod';
 const paymentSchema = z.object({
     customer_name: z.string().trim().min(2).max(100),
     customer_email: z.string().trim().email(),
+    cpf: z.string().regex(/^\d{11}$/, 'Informe 11 números para o CPF fictício'),
     description: z.string().trim().min(3).max(255),
     amount: z.coerce.number().positive(),
     method: z.enum(['PIX', 'CARD'])
 });
 
-export function createApp({ supabase }) {
+export function createApp({ supabase, asaas }) {
     if (!supabase) throw new Error('A Supabase client is required');
+    if (!asaas) throw new Error('An Asaas service is required');
 
     const app = express();
 
@@ -49,20 +51,77 @@ export function createApp({ supabase }) {
             });
         }
 
+        const {
+            customer_name,
+            customer_email,
+            cpf,
+            description,
+            amount,
+            method
+        } = validation.data;
+
+        if (method !== 'PIX') {
+            return res.status(400).json({
+                error: 'Cartão de crédito ainda não está disponível. Utilize PIX.'
+            });
+        }
+
+        let gatewayResult;
+
+        try {
+            gatewayResult = await asaas.createPixCharge({
+                customerName: customer_name,
+                customerEmail: customer_email,
+                cpf,
+                description,
+                amount
+            });
+        } catch (error) {
+            console.error('Asaas Sandbox error:', error.message);
+
+            return res.status(502).json({
+                error: 'Não foi possível criar a cobrança no Asaas Sandbox. Confira os dados fictícios e tente novamente.'
+            });
+        }
+
+        const paymentRecord = {
+            customer_name,
+            customer_email,
+            description,
+            amount,
+            method: 'PIX',
+            status: 'pending',
+            gateway: 'asaas',
+            gateway_payment_id: gatewayResult.gatewayPaymentId
+        };
+
         const { data, error } = await supabase
             .from('payments')
-            .insert([validation.data])
+            .insert([paymentRecord])
             .select()
             .single();
 
         if (error) {
-            console.error('Supabase insert error:', error.message);
-            return res.status(500).json({ error: 'Could not create payment' });
+            console.error(
+                'Supabase insert error after gateway creation:',
+                error.message,
+                'Gateway payment:',
+                gatewayResult.gatewayPaymentId
+            );
+
+            return res.status(500).json({
+                error: 'A cobrança foi criada no Sandbox, mas não foi possível salvar o registro.'
+            });
         }
 
         return res.status(201).json({
-            message: 'Payment created successfully',
-            payment: data
+            message: 'Sandbox PIX payment created successfully',
+            payment: data,
+            pix: {
+                encodedImage: gatewayResult.pix.encodedImage,
+                payload: gatewayResult.pix.payload,
+                expirationDate: gatewayResult.pix.expirationDate
+            }
         });
     });
 

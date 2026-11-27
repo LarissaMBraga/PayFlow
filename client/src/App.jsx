@@ -23,6 +23,8 @@ function App() {
   const [description, setDescription] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
+  const [cpf, setCpf] = useState("");
+  const [pixResult, setPixResult] = useState(null);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
   const [payments, setPayments] = useState([]);
@@ -58,10 +60,12 @@ function App() {
     event.preventDefault();
     setSubmitting(true);
     setMessage("");
+    setPixResult(null);
 
     const paymentData = {
       customer_name: customerName,
       customer_email: customerEmail,
+      cpf,
       description,
       amount: Number(amount),
       method: paymentMethod === "CREDIT_CARD" ? "CARD" : "PIX",
@@ -84,17 +88,20 @@ function App() {
         );
       }
 
-      setMessage("Cobrança registrada com sucesso no banco de dados!");
+      setMessage("Cobrança PIX criada com sucesso no Asaas Sandbox!");
+      setPixResult(data.pix || null);
       setMessageType("success");
 
       setAmount("");
       setDescription("");
       setCustomerName("");
       setCustomerEmail("");
+      setCpf("");
       setPaymentMethod("PIX");
 
       await loadPayments();
     } catch (error) {
+      setPixResult(null);
       setMessage(
         error.message || "Ocorreu um erro ao criar a cobrança."
       );
@@ -272,6 +279,24 @@ function App() {
                   </div>
                 </div>
 
+                <label htmlFor="cpf">CPF fictício</label>
+                <input
+                  className="text-input"
+                  id="cpf"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="Somente 11 números"
+                  maxLength={11}
+                  value={cpf}
+                  onChange={(event) => setCpf(event.target.value.replace(/\D/g, "").slice(0, 11))}
+                  pattern="[0-9]{11}"
+                  title="Informe 11 números de um CPF fictício."
+                  required
+                />
+                <p className="field-help">
+                  Utilize um CPF fictício para fins de teste. Não informe seu CPF real.
+                </p>
+
                 <label>Forma de pagamento</label>
                 <div className="payment-methods">
                   <button
@@ -287,9 +312,10 @@ function App() {
                     type="button"
                     className={paymentMethod === "CREDIT_CARD" ? "method-option selected" : "method-option"}
                     onClick={() => setPaymentMethod("CREDIT_CARD")}
+                    disabled
                   >
                     <span className="method-symbol">▤</span>
-                    <span><strong>Cartão</strong><small>Crédito</small></span>
+                    <span><strong>Cartão</strong><small>Em breve</small></span>
                     <span className="radio-mark" />
                   </button>
                 </div>
@@ -303,6 +329,35 @@ function App() {
                   <p className={`form-message ${messageType}`} role="status">
                     {message}
                   </p>
+                )}
+
+                {pixResult && (
+                  <div className="pix-result">
+                    <h3>QR Code Pix de teste</h3>
+                    {pixResult.encodedImage && (
+                      <img
+                        src={`data:image/png;base64,${pixResult.encodedImage}`}
+                        alt="QR Code Pix do ambiente Sandbox"
+                      />
+                    )}
+                    <p>Você também pode utilizar o código Pix abaixo:</p>
+                    <textarea
+                      readOnly
+                      value={pixResult.payload || ""}
+                      aria-label="Código Pix para copiar"
+                    />
+                    <button
+                      type="button"
+                      className="copy-pix-button"
+                      onClick={() => navigator.clipboard.writeText(pixResult.payload || "")}
+                      disabled={!pixResult.payload}
+                    >
+                      Copiar código Pix
+                    </button>
+                    {pixResult.expirationDate && (
+                      <small>Expira em: {new Date(pixResult.expirationDate).toLocaleString("pt-BR")}</small>
+                    )}
+                  </div>
                 )}
 
                 <p className="secure-note"><span>♢</span> Nenhuma transação real será realizada neste ambiente.</p>
@@ -381,6 +436,7 @@ function App() {
 }
 
 export default App;
+
 
 
 
