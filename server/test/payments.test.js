@@ -1,0 +1,190 @@
+﻿import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createApp } from '../src/app.js';
+
+const samplePayment = {
+    customer_name: 'Maria Silva',
+    customer_email: 'maria@example.com',
+    description: 'Teste de cobrança',
+    amount: 49.90,
+    method: 'PIX'
+};
+
+function createSupabaseMock({
+    selectResult = { data: [], error: null },
+    insertResult = { data: samplePayment, error: null }
+} = {}) {
+    return {
+        from(table) {
+            assert.equal(table, 'payments');
+
+            return {
+                select() {
+                    return {
+                        order: async () => selectResult
+                    };
+                },
+                insert() {
+                    return {
+                        select() {
+                            return {
+                                single: async () => insertResult
+                            };
+                        }
+                    };
+                }
+            };
+        }
+    };
+}
+
+async function startTestServer(supabase) {
+    const app = createApp({ supabase });
+    const server = app.listen(0);
+
+    await once(server, 'listening');
+
+    return {
+        url: `http://127.0.0.1:${server.address().port}`,
+        close: () => new Promise((resolve, reject) => {
+            server.close(error => error ? reject(error) : resolve());
+        })
+    };
+}
+
+test('GET /api/health returns API status', async () => {
+    const api = await startTestServer(createSupabaseMock());
+
+    try {
+        const response = await fetch(`${api.url}/api/health`);
+        const body = await response.json();
+
+        assert.equal(response.status, 200);
+        assert.equal(body.status, 'ok');
+    } finally {
+        await api.close();
+    }
+});
+
+test('GET /api/payments returns payment list', async () => {
+    const payments = [samplePayment];
+    const api = await startTestServer(createSupabaseMock({
+        selectResult: { data: payments, error: null }
+    }));
+
+    try {
+        const response = await fetch(`${api.url}/api/payments`);
+        const body = await response.json();
+
+        assert.equal(response.status, 200);
+        assert.deepEqual(body.payments, payments);
+    } finally {
+        await api.close();
+    }
+});
+
+test('POST /api/payments creates a valid payment', async () => {
+    const api = await startTestServer(createSupabaseMock());
+
+    try {
+        const response = await fetch(`${api.url}/api/payments`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(samplePayment)
+        });
+
+        const body = await response.json();
+
+        assert.equal(response.status, 201);
+        assert.equal(body.message, 'Payment created successfully');
+    } finally {
+        await api.close();
+    }
+});
+
+test('POST /api/payments rejects invalid email', async () => {
+    const api = await startTestServer(createSupabaseMock());
+
+    try {
+        const response = await fetch(`${api.url}/api/payments`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                ...samplePayment,
+                customer_email: 'email-invalido'
+            })
+        });
+
+        const body = await response.json();
+
+        assert.equal(response.status, 400);
+        assert.equal(body.error, 'Invalid payment data');
+        assert.ok(body.details.customer_email);
+    } finally {
+        await api.close();
+    }
+});
+
+test('POST /api/payments rejects zero and negative amounts', async (t) => {
+    for (const amount of [0, -10]) {
+        await t.test(`rejects amount ${amount}`, async () => {
+            const api = await startTestServer(createSupabaseMock());
+
+            try {
+                const response = await fetch(`${api.url}/api/payments`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...samplePayment, amount })
+                });
+
+                assert.equal(response.status, 400);
+            } finally {
+                await api.close();
+            }
+        });
+    }
+});
+
+test('GET /api/payments returns 500 when database query fails', async () => {
+    const api = await startTestServer(createSupabaseMock({
+        selectResult: {
+            data: null,
+            error: { message: 'Database unavailable' }
+        }
+    }));
+
+    try {
+        const response = await fetch(`${api.url}/api/payments`);
+        const body = await response.json();
+
+        assert.equal(response.status, 500);
+        assert.equal(body.error, 'Could not fetch payments');
+    } finally {
+        await api.close();
+    }
+});
+
+test('POST /api/payments returns 500 when database insert fails', async () => {
+    const api = await startTestServer(createSupabaseMock({
+        insertResult: {
+            data: null,
+            error: { message: 'Database unavailable' }
+        }
+    }));
+
+    try {
+        const response = await fetch(`${api.url}/api/payments`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(samplePayment)
+        });
+
+        const body = await response.json();
+
+        assert.equal(response.status, 500);
+        assert.equal(body.error, 'Could not create payment');
+    } finally {
+        await api.close();
+    }
+});
