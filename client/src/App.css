@@ -561,3 +561,46 @@ form label { display: block; margin: 16px 0 8px; color: #555168; font-size: 11px
   opacity: .5;
   cursor: not-allowed;
 }
+
+/* Transaction management */
+.clear-history-button {
+  padding: 8px 10px;
+  border: 1px solid #eadff0;
+  border-radius: 7px;
+  color: #8b526e;
+  background: #fff;
+  font: 600 10px 'Manrope', sans-serif;
+  cursor: pointer;
+}
+
+.clear-history-button:hover:not(:disabled) {
+  border-color: #d9b8c9;
+  background: #fff7fa;
+}
+
+.delete-transaction-button {
+  padding: 6px 8px;
+  border: 1px solid #f0dede;
+  border-radius: 6px;
+  color: #ad6262;
+  background: #fff;
+  font: 600 9px 'Manrope', sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.delete-transaction-button:hover:not(:disabled) {
+  border-color: #dcaeae;
+  background: #fff5f5;
+}
+
+.clear-history-button:disabled,
+.delete-transaction-button:disabled {
+  cursor: wait;
+  opacity: .55;
+}
+
+.status-dot.connected {
+  background: #55c69a;
+  box-shadow: 0 0 0 3px #55c69a20;
+}

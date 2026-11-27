@@ -41,6 +41,47 @@ export function createApp({ supabase, asaas }) {
         return res.status(200).json({ payments: data });
     });
 
+    app.delete('/api/payments', async (req, res) => {
+        const { data, error } = await supabase
+            .from('payments')
+            .delete()
+            .not('id', 'is', null)
+            .select();
+
+        if (error) {
+            console.error('Supabase delete all error:', error.message);
+            return res.status(500).json({ error: 'Could not clear payment history' });
+        }
+
+        return res.status(200).json({
+            message: 'Payment history cleared successfully',
+            deletedCount: data?.length ?? 0
+        });
+    });
+
+    app.delete('/api/payments/:id', async (req, res) => {
+        const { data, error } = await supabase
+            .from('payments')
+            .delete()
+            .eq('id', req.params.id)
+            .select()
+            .maybeSingle();
+
+        if (error) {
+            console.error('Supabase delete payment error:', error.message);
+            return res.status(500).json({ error: 'Could not delete payment' });
+        }
+
+        if (!data) {
+            return res.status(404).json({ error: 'Payment not found' });
+        }
+
+        return res.status(200).json({
+            message: 'Payment deleted successfully',
+            payment: data
+        });
+    });
+
     app.post('/api/payments', async (req, res) => {
         const validation = paymentSchema.safeParse(req.body);
 

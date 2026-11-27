@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
@@ -31,6 +31,8 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState("");
+  const [deletingId, setDeletingId] = useState(null);
+  const [clearingPayments, setClearingPayments] = useState(false);
 
   async function loadPayments() {
     try {
@@ -55,6 +57,72 @@ function App() {
   useEffect(() => {
     Promise.resolve().then(() => loadPayments());
   }, []);
+
+  async function handleDeletePayment(payment) {
+    const confirmed = window.confirm(
+      `Excluir a transação de ${payment.customer_name}?\n\nIsso remove apenas o registro do histórico do PayFlow. A cobrança no Asaas Sandbox não será cancelada.`
+    );
+
+    if (!confirmed) return;
+
+    setDeletingId(payment.id);
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/api/payments/${payment.id}`, {
+        method: "DELETE",
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Não foi possível excluir a transação.");
+      }
+
+      setMessage("Transação removida do histórico do PayFlow.");
+      setMessageType("success");
+      await loadPayments();
+    } catch (error) {
+      setMessage(error.message || "Não foi possível excluir a transação.");
+      setMessageType("error");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  async function handleClearPayments() {
+    if (payments.length === 0 || clearingPayments) return;
+
+    const confirmed = window.confirm(
+      "Deseja excluir todo o histórico de transações?\n\nIsso remove os registros do Supabase, mas NÃO cancela as cobranças no Asaas Sandbox."
+    );
+
+    if (!confirmed) return;
+
+    setClearingPayments(true);
+    setMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/api/payments`, {
+        method: "DELETE",
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Não foi possível limpar o histórico.");
+      }
+
+      setMessage(
+        `Histórico limpo. ${data.deletedCount} registro(s) removido(s).`
+      );
+      setMessageType("success");
+      await loadPayments();
+    } catch (error) {
+      setMessage(error.message || "Não foi possível limpar o histórico.");
+      setMessageType("error");
+    } finally {
+      setClearingPayments(false);
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -387,7 +455,16 @@ function App() {
                     <p className="eyebrow">ACOMPANHAMENTO</p>
                     <h2>Atividade recente</h2>
                   </div>
-                  <span className="activity-icon">↗</span>
+                  {payments.length > 0 && (
+                    <button
+                      className="clear-history-button"
+                      type="button"
+                      onClick={handleClearPayments}
+                      disabled={clearingPayments}
+                    >
+                      {clearingPayments ? "Limpando..." : "Limpar histórico"}
+                    </button>
+                  )}
                 </div>
 
                 {loading ? (
@@ -417,6 +494,20 @@ function App() {
                               payment.status === "failed" ? "Falhou" : "Cancelado"}
                           </span>
                         </div>
+
+                        <button
+                          className="delete-transaction-button"
+                          type="button"
+                          onClick={() => handleDeletePayment(payment)}
+                          disabled={
+                            deletingId === payment.id || clearingPayments
+                          }
+                          aria-label={`Excluir transação de ${payment.customer_name}`}
+                        >
+                          {deletingId === payment.id
+                            ? "Excluindo..."
+                            : "Excluir"}
+                        </button>
                       </div>
                     ))}
                   </div>

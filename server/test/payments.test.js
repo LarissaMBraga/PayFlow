@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { createApp } from '../src/app.js';
 
 const samplePayment = {
+    id: 'payment_test_123',
     customer_name: 'Maria Silva',
     customer_email: 'maria@example.com',
     cpf: '24971563792',
@@ -14,7 +15,9 @@ const samplePayment = {
 
 function createSupabaseMock({
     selectResult = { data: [], error: null },
-    insertResult = { data: samplePayment, error: null }
+    insertResult = { data: samplePayment, error: null },
+    deleteOneResult = { data: samplePayment, error: null },
+    deleteAllResult = { data: [samplePayment], error: null }
 } = {}) {
     return {
         from(table) {
@@ -31,6 +34,24 @@ function createSupabaseMock({
                         select() {
                             return {
                                 single: async () => insertResult
+                            };
+                        }
+                    };
+                },
+                delete() {
+                    return {
+                        eq() {
+                            return {
+                                select() {
+                                    return {
+                                        maybeSingle: async () => deleteOneResult
+                                    };
+                                }
+                            };
+                        },
+                        not() {
+                            return {
+                                select: async () => deleteAllResult
                             };
                         }
                     };
@@ -202,7 +223,6 @@ test('POST /api/payments returns 500 when database insert fails', async () => {
     }
 });
 
-
 test('POST /api/payments rejects CPF with a format other than 11 digits', async () => {
     const api = await startTestServer(createSupabaseMock());
 
@@ -220,6 +240,65 @@ test('POST /api/payments rejects CPF with a format other than 11 digits', async 
 
         assert.equal(response.status, 400);
         assert.ok(body.details.cpf);
+    } finally {
+        await api.close();
+    }
+});
+
+test('DELETE /api/payments/:id deletes one transaction', async () => {
+    const api = await startTestServer(createSupabaseMock());
+
+    try {
+        const response = await fetch(
+            `${api.url}/api/payments/${samplePayment.id}`,
+            { method: 'DELETE' }
+        );
+        const body = await response.json();
+
+        assert.equal(response.status, 200);
+        assert.equal(body.message, 'Payment deleted successfully');
+        assert.equal(body.payment.id, samplePayment.id);
+    } finally {
+        await api.close();
+    }
+});
+
+test('DELETE /api/payments/:id returns 404 when transaction does not exist', async () => {
+    const api = await startTestServer(createSupabaseMock({
+        deleteOneResult: { data: null, error: null }
+    }));
+
+    try {
+        const response = await fetch(
+            `${api.url}/api/payments/unknown_id`,
+            { method: 'DELETE' }
+        );
+        const body = await response.json();
+
+        assert.equal(response.status, 404);
+        assert.equal(body.error, 'Payment not found');
+    } finally {
+        await api.close();
+    }
+});
+
+test('DELETE /api/payments clears transaction history', async () => {
+    const api = await startTestServer(createSupabaseMock({
+        deleteAllResult: {
+            data: [samplePayment, { ...samplePayment, id: 'payment_test_456' }],
+            error: null
+        }
+    }));
+
+    try {
+        const response = await fetch(`${api.url}/api/payments`, {
+            method: 'DELETE'
+        });
+        const body = await response.json();
+
+        assert.equal(response.status, 200);
+        assert.equal(body.message, 'Payment history cleared successfully');
+        assert.equal(body.deletedCount, 2);
     } finally {
         await api.close();
     }
