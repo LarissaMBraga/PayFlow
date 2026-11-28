@@ -51,6 +51,26 @@ export function createApp({ supabase, asaas, webhookToken }) {
         });
     });
 
+    app.get('/api/gateway/status', async (req, res) => {
+        try {
+            await asaas.checkConnection();
+
+            return res.status(200).json({
+                connected: true,
+                provider: 'Asaas Sandbox',
+                message: 'Asaas Sandbox conectado'
+            });
+        } catch (error) {
+            console.error('Asaas connection check failed:', error.message);
+
+            return res.status(503).json({
+                connected: false,
+                provider: 'Asaas Sandbox',
+                message: 'Não foi possível conectar ao Asaas Sandbox.'
+            });
+        }
+    });
+
     app.get('/api/payments', async (req, res) => {
         const { data, error } = await supabase
             .from('payments')

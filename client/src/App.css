@@ -1060,3 +1060,10 @@ form label {
   }
 }
 
+
+
+/* Gateway connection states */
+.status-dot.unavailable {
+  background: #e56b75;
+  box-shadow: 0 0 0 3px #e56b7520;
+}

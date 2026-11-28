@@ -1,4 +1,4 @@
-﻿import test from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createApp } from '../src/app.js';
@@ -96,7 +96,8 @@ async function startTestServer(
         createCardCheckout: async () => ({
             gatewayPaymentId: 'checkout_test_123',
             checkoutUrl: 'https://asaas.com/checkoutSession/show?id=checkout_test_123'
-        })
+        }),
+        checkConnection: async () => ({ accountNumber: '0000000' })
     };
 
     const app = createApp({
@@ -128,6 +129,46 @@ test('GET /api/health returns API status', async () => {
         assert.equal(body.status, 'ok');
     } finally {
         await api.close();
+    }
+});
+
+test('GET /api/gateway/status reports connected Asaas Sandbox', async () => {
+    const { url, close } = await startTestServer(createSupabaseMock());
+
+    try {
+        const response = await fetch(url + '/api/gateway/status');
+        const body = await response.json();
+
+        assert.equal(response.status, 200);
+        assert.equal(body.connected, true);
+        assert.equal(body.provider, 'Asaas Sandbox');
+    } finally {
+        await close();
+    }
+});
+
+test('GET /api/gateway/status reports unavailable gateway', async () => {
+    const failingAsaas = {
+        createPixCharge: async () => ({}),
+        createCardCheckout: async () => ({}),
+        checkConnection: async () => {
+            throw new Error('Sandbox unavailable');
+        }
+    };
+
+    const { url, close } = await startTestServer(
+        createSupabaseMock(),
+        { asaas: failingAsaas }
+    );
+
+    try {
+        const response = await fetch(url + '/api/gateway/status');
+        const body = await response.json();
+
+        assert.equal(response.status, 503);
+        assert.equal(body.connected, false);
+    } finally {
+        await close();
     }
 });
 
