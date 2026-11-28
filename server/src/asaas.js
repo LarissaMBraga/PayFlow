@@ -117,8 +117,13 @@ export function createAsaasService({
         };
     }
 
+    async function checkConnection() {
+        return request('/myAccount/accountNumber');
+    }
+
     return {
         createPixCharge,
-        createCardCheckout
+        createCardCheckout,
+        checkConnection
     };
 }

@@ -32,6 +32,10 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState("");
+  const [gatewayStatus, setGatewayStatus] = useState("muted");
+  const [gatewayMessage, setGatewayMessage] = useState(
+    "Verificando conexão com o Asaas Sandbox..."
+  );
   const [deletingId, setDeletingId] = useState(null);
   const [clearingPayments, setClearingPayments] = useState(false);
 
@@ -55,8 +59,28 @@ function App() {
     }
   }
 
+  async function loadGatewayStatus() {
+    try {
+      const response = await fetch(`${API_URL}/api/gateway/status`);
+      const data = await response.json();
+
+      if (!response.ok || !data.connected) {
+        throw new Error(data.message || "Gateway indisponível");
+      }
+
+      setGatewayStatus("connected");
+      setGatewayMessage("Asaas Sandbox conectado");
+    } catch {
+      setGatewayStatus("unavailable");
+      setGatewayMessage("Não foi possível conectar ao Asaas Sandbox.");
+    }
+  }
+
   useEffect(() => {
-    Promise.resolve().then(() => loadPayments());
+    Promise.resolve().then(() => {
+      loadPayments();
+      loadGatewayStatus();
+    });
   }, []);
 
   async function handleDeletePayment(payment) {
@@ -464,10 +488,10 @@ function App() {
                   <span className="gateway-symbol">⌘</span>
                 </div>
                 <p className="gateway-copy">Conecte sua aplicação a um provedor de pagamentos em ambiente seguro de testes.</p>
-                <div className="gateway-status">
-                  <span className="status-dot muted" />
-                  <span>Gateway ainda não conectado</span>
-                </div>
+                <div className="gateway-status" aria-live="polite">
+            <span className={"status-dot " + gatewayStatus} />
+            <span>{gatewayMessage}</span>
+          </div>
                 <div className="gateway-footer">CREDENCIAIS PROTEGIDAS NO BACKEND</div>
               </article>
 
